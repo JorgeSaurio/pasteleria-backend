@@ -1,0 +1,110 @@
+# Pastelería Mil Sabores — Backend (Spring Boot)
+
+Dos microservicios REST que reemplazan al `localStorage` del front:
+
+| Servicio | Puerto | Responsabilidad | Tablas |
+|---|---|---|---|
+| `usuarios` | 8082 | Login con JWT, renovación de sesión, registro, perfil y mantenedor de usuarios | `Usuario`, `Refresh_Token` |
+| `productos` | 8081 | Catálogo, categorías, cupones y boletas (checkout) | `Categoria`, `Producto`, `Boleta`, `Detalle_Boleta` |
+
+Modelo de datos (propuesta del caso): `USUARIO ⇢ BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`.
+La relación USUARIO–BOLETA es opcional (un invitado puede comprar) y cruza microservicios, así que se guarda
+como `Boleta.runCliente` (clave lógica), sin clave foránea física: cada servicio es dueño de su base de datos.
+
+Stack: Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · Bean Validation · springdoc-openapi 3.2
+(Swagger) · JJWT 0.13 · H2 (desarrollo) / MySQL 8.4 (Docker) / Oracle (perfil `oracle`).
+
+## Ejecutar en local (sin instalar base de datos)
+
+Requisitos: JDK 21 o superior. Maven no es necesario (se usa el wrapper incluido).
+
+```bash
+# Terminal 1
+cd usuarios
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+
+# Terminal 2
+cd productos
+./mvnw spring-boot:run
+```
+
+- Swagger productos: http://localhost:8081/swagger-ui.html
+- Swagger usuarios: http://localhost:8082/swagger-ui.html
+- Con la base vacía se cargan 8 categorías, 16 productos y 4 cuentas de prueba.
+- La base H2 vive en memoria: al reiniciar se pierden las boletas (usar Docker/MySQL para persistir).
+- Consola H2 (solo para mostrar las tablas en clase): iniciar con la variable `H2_CONSOLE=true`
+  y abrir `/h2-console` (JDBC URL `jdbc:h2:mem:productosdb` o `jdbc:h2:mem:usuariosdb`, usuario `sa`).
+
+## Ejecutar con Docker + MySQL
+
+```bash
+cp .env.example .env          # completar JWT_SECRET, MYSQL_ROOT_PASSWORD y MYSQL_PASSWORD
+docker compose up --build
+```
+
+`mysql/init.sql` crea una base por microservicio (`milsabores_productos`, `milsabores_usuarios`).
+
+## Pruebas
+
+```bash
+cd usuarios && ./mvnw test     # 19 pruebas: JWT, RUN, flujo login/refresh/logout, roles
+cd productos && ./mvnw test    # 21 pruebas: reglas de descuento, boletas, seguridad por rol
+```
+
+## Cuentas de prueba
+
+| Rol | Correo | Contraseña | Observación |
+|---|---|---|---|
+| Administrador | jorgesoto@gmail.com | admin1 | Acceso total |
+| Vendedor | vendedor@duoc.cl | vende1 | Solo ve productos y órdenes (lectura) |
+| Cliente | cliente@gmail.com | cliente1 | Solo tienda |
+| Cliente 50+ | rosa@gmail.com | rosa50 | Recibe 50 % de descuento (RF-02) |
+
+Cupón: `FELICES50` (10 %). Los descuentos no se acumulan: se aplica el mayor.
+
+## Endpoints (`/api/v1`)
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| POST | `/auth/login` | Público. Devuelve JWT + cookie `ms_refresh` |
+| POST | `/auth/refresh` | Cookie `ms_refresh`. Rota la cookie y entrega un JWT nuevo |
+| POST | `/auth/logout` | Cookie `ms_refresh`. Revoca la sesión |
+| POST | `/usuarios/registro` | Público (rol siempre CLIENTE) |
+| GET / PUT | `/usuarios/me` | Cualquier usuario autenticado |
+| GET / POST | `/usuarios` | ADMINISTRADOR |
+| GET / PUT / DELETE | `/usuarios/{run}` | ADMINISTRADOR |
+| GET | `/productos`, `/productos/{id}`, `/productos/por-ids`, `/productos/ofertas` | Público |
+| GET | `/productos/criticos` | ADMINISTRADOR |
+| POST / PUT / DELETE | `/productos[/{id}]` | ADMINISTRADOR |
+| GET | `/categorias[/{id}]` | Público |
+| POST / PUT / DELETE | `/categorias[/{id}]` | ADMINISTRADOR |
+| GET | `/cupones/{codigo}` | Público |
+| POST | `/boletas` | Público (invitado) o con JWT (queda asociada al RUN del token) |
+| GET | `/boletas?estado=&run=&pagina=&tamanoPagina=` | ADMINISTRADOR, VENDEDOR |
+| GET | `/boletas/{codigo}` | Invitado: con el código UUID. Cliente: solo el dueño o el personal |
+
+Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" } }` con códigos
+`VALIDACION` y `CUERPO_INVALIDO` (400), `NO_AUTENTICADO`, `TOKEN_INVALIDO`, `CREDENCIALES_INVALIDAS` y
+`SESION_REVOCADA` (401), `ACCESO_DENEGADO` (403), `NO_ENCONTRADO` (404), `CONFLICTO` (409),
+`DEMASIADOS_INTENTOS` (429) y `ERROR_INTERNO` (500).
+
+## Seguridad
+
+- **JWT de acceso** (HS256, 15 min) con `sub`=RUN, `rol`, `email`, `nombre` y `mayor50`. Ambos servicios
+  comparten el secreto `JWT_SECRET` y verifican el token localmente (sin llamarse entre sí).
+- **Token de renovación**: 256 bits aleatorios en cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`
+  (y `Secure` con `COOKIE_SEGURA=true`). En la base solo se guarda su hash SHA-256; cada uso lo rota y, si
+  llega uno ya revocado, se revocan todas las sesiones del usuario (detección de robo).
+- Contraseñas con BCrypt; mensaje de error genérico en el login y bloqueo de 5 minutos tras 5 fallos.
+- Autorización por rol en `SecurityConfig` de cada servicio (el front solo oculta opciones).
+- El precio, el descuento y el RUN de la boleta los decide el servidor; el stock se descuenta con bloqueo
+  pesimista (`SELECT ... FOR UPDATE`) solo si el pago se aprueba.
+- CORS con lista blanca (`CORS_ORIGENES`), errores sin detalles internos y secretos solo por variables de entorno.
+
+## Decisiones
+
+- Microservicios con una base por servicio; el código de seguridad se repite a propósito en cada uno para
+  que sean independientes (cada uno puede desplegarse solo).
+- IDs de texto (`TC001`, slugs de categoría) para mantener compatibilidad con el front.
+- `Detalle_Boleta` guarda una copia del nombre y del precio cobrado: la boleta histórica no cambia si cambia el
+  catálogo. Por lo mismo, un producto con ventas no se puede eliminar (409).

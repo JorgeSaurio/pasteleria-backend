@@ -1,0 +1,10 @@
+.env
+wallet/
+**/src/main/resources/wallet/
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+HELP.md
+.vscode/
+.idea/
+*.iml
+*.log

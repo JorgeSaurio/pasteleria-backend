@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -147,6 +148,23 @@ class SeguridadApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
                 .andExpect(jsonPath("$.errores['cliente.email']").exists());
+    }
+
+    @Test
+    void laRespuestaIncluyeCabecerasDeSeguridad() throws Exception {
+        mvc.perform(get("/api/v1/productos"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Referrer-Policy"))
+                .andExpect(header().exists("Content-Security-Policy"));
+    }
+
+    @Test
+    void swaggerYOpenApiQuedanCerradosPorDefecto() throws Exception {
+        // app.docs.habilitado=false por defecto: no se expone documentación ni diagnóstico sin JWT.
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
     }
 
     private String bearer(String rol, long minutos) {

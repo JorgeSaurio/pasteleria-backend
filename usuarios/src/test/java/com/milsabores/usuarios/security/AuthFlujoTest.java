@@ -137,7 +137,7 @@ class AuthFlujoTest {
     void elRegistroPublicoSiempreCreaUnCliente() throws Exception {
         String cuerpo = """
                 {"run":"12.345.678-5","nombre":"Ana","apellidos":"Pérez","email":"ana.registro@gmail.com",
-                 "password":"clave1","region":"Región Metropolitana","comuna":"Santiago","direccion":"Calle 1",
+                 "password":"ClaveSegura123","region":"Región Metropolitana","comuna":"Santiago","direccion":"Calle 1",
                  "rol":"ADMINISTRADOR"}
                 """;
         mvc.perform(post("/api/v1/usuarios/registro").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
@@ -150,11 +150,22 @@ class AuthFlujoTest {
     void registroConRunInvalidoDevuelveErrorEnElCampo() throws Exception {
         String cuerpo = """
                 {"run":"12345678-9","nombre":"Ana","apellidos":"Pérez","email":"ana2@gmail.com",
-                 "password":"clave1","region":"RM","comuna":"Santiago","direccion":"Calle 1"}
+                 "password":"ClaveSegura123","region":"RM","comuna":"Santiago","direccion":"Calle 1"}
                 """;
         mvc.perform(post("/api/v1/usuarios/registro").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.run").exists());
+    }
+
+    @Test
+    void registroConPasswordDebilEsRechazado() throws Exception {
+        String cuerpo = """
+                {"run":"13.456.789-0","nombre":"Ana","apellidos":"Pérez","email":"ana.debil@gmail.com",
+                 "password":"corta1","region":"RM","comuna":"Santiago","direccion":"Calle 1"}
+                """;
+        mvc.perform(post("/api/v1/usuarios/registro").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.password").exists());
     }
 
     @Test

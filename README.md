@@ -109,6 +109,8 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
 - Contraseñas con BCrypt; mensaje de error genérico en el login. El freno por fuerza bruta (5 fallos → 5 min)
   **solo aplica a intentos fallidos**: la contraseña correcta del dueño siempre entra, así que un tercero no
   puede bloquear una cuenta conociendo su correo (sin DoS de cuenta).
+- **Política de contraseñas**: entre 12 y 128 caracteres, combinando letras y números (validado en el DTO
+  `UsuarioRequestDTO` y alineado con el front).
 - Autorización por rol en `SecurityConfig` de cada servicio (el front solo oculta opciones).
 - El precio, el descuento y el RUN de la boleta los decide el servidor; el stock se descuenta con bloqueo
   pesimista (`SELECT ... FOR UPDATE`) solo si el pago se aprueba.

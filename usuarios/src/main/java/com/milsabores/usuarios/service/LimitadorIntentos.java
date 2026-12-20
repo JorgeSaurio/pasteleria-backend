@@ -27,13 +27,17 @@ public class LimitadorIntentos {
     private record Registro(int fallos, Instant bloqueadoHasta) {}
 
     private final Map<String, Registro> registros = new ConcurrentHashMap<>();
+    private final Map<String, Registro> registrosPorIp = new ConcurrentHashMap<>();
     private final int maximoFallos;
+    private final int maximoFallosPorIp;
     private final Duration bloqueo;
     private final Clock reloj;
 
     public LimitadorIntentos(@Value("${app.login.maximo-fallos:5}") int maximoFallos,
+            @Value("${app.login.maximo-fallos-ip:20}") int maximoFallosPorIp,
             @Value("${app.login.minutos-bloqueo:5}") long minutosBloqueo, Clock reloj) {
         this.maximoFallos = maximoFallos;
+        this.maximoFallosPorIp = maximoFallosPorIp;
         this.bloqueo = Duration.ofMinutes(minutosBloqueo);
         this.reloj = reloj;
     }
@@ -63,8 +67,45 @@ public class LimitadorIntentos {
         });
     }
 
+    /**
+     * Segundos de freno por IP (credenciales distribuidas entre muchas cuentas desde una misma IP).
+     * No frena la contraseña correcta: el llamador solo lo consulta en intentos fallidos.
+     */
+    public long segundosBloqueoPorIp(String ip) {
+        return segundosBloqueoDe(registrosPorIp, clave(ip));
+    }
+
+    public void registrarFalloPorIp(String ip) {
+        registrarFalloEn(registrosPorIp, clave(ip), maximoFallosPorIp);
+    }
+
+    private long segundosBloqueoDe(Map<String, Registro> mapa, String clave) {
+        Registro registro = mapa.get(clave);
+        if (registro == null || registro.bloqueadoHasta() == null) {
+            return 0;
+        }
+        Instant ahora = reloj.instant();
+        if (ahora.isBefore(registro.bloqueadoHasta())) {
+            return Math.max(0, Duration.between(ahora, registro.bloqueadoHasta()).toSeconds());
+        }
+        mapa.remove(clave);
+        return 0;
+    }
+
+    private void registrarFalloEn(Map<String, Registro> mapa, String clave, int maximo) {
+        mapa.compute(clave, (k, previo) -> {
+            int fallos = (previo == null ? 0 : previo.fallos()) + 1;
+            Instant hasta = fallos >= maximo ? reloj.instant().plus(bloqueo) : null;
+            return new Registro(fallos, hasta);
+        });
+    }
+
     public void registrarExito(String email) {
         registros.remove(clave(email));
+    }
+
+    public void registrarExitoPorIp(String ip) {
+        registrosPorIp.remove(clave(ip));
     }
 
     private static String clave(String email) {

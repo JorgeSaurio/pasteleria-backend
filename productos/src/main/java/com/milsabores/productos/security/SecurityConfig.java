@@ -29,6 +29,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, CorsConfigurationSource cors,
+            FiltroTamanoRequest filtroTamano,
             @Value("${app.docs.habilitado:false}") boolean docsHabilitado) throws Exception {
         RespuestaErrorSeguridad errores = new RespuestaErrorSeguridad();
 
@@ -44,7 +45,12 @@ public class SecurityConfig {
                                 .includeSubDomains(true)
                                 .maxAgeInSeconds(31_536_000))
                         .addHeaderWriter(new StaticHeadersWriter("Content-Security-Policy",
-                                "default-src 'none'; frame-ancestors 'none'")))
+                                "default-src 'none'; frame-ancestors 'none'"))
+                        // Cabeceras defensivas adicionales (defensa en profundidad, B4).
+                        .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
+                                "geolocation=(), microphone=(), camera=()"))
+                        .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Opener-Policy", "same-origin"))
+                        .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Resource-Policy", "same-site")))
                 .exceptionHandling(e -> e.authenticationEntryPoint(errores).accessDeniedHandler(errores))
                 .authorizeHttpRequests(auth -> {
                     if (docsHabilitado) {
@@ -62,7 +68,8 @@ public class SecurityConfig {
                             .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**").hasRole(ADMIN)
                             .anyRequest().authenticated();
                 })
-                .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(filtroTamano, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

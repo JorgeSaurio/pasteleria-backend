@@ -38,11 +38,13 @@ cd productos
 - El arranque **falla si `JWT_SECRET` no está definido** (ya no hay secreto por defecto en el código).
 - Las cuentas y el catálogo de demostración **están desactivados por defecto** (`CARGAR_DATOS_INICIALES=false`);
   actívalos solo en entornos de desarrollo/pruebas.
-- Swagger productos: http://localhost:8081/swagger-ui.html
-- Swagger usuarios: http://localhost:8082/swagger-ui.html
+- **Swagger y consola H2 están cerrados por defecto** (`DOCS_HABILITADO=false`). Para verlos en local,
+  arranca con `DOCS_HABILITADO=true`:
+  - Swagger productos: http://localhost:8081/swagger-ui.html
+  - Swagger usuarios: http://localhost:8082/swagger-ui.html
+  - Consola H2 (para mostrar las tablas en clase): además de `DOCS_HABILITADO=true`, definir `H2_CONSOLE=true`
+    y abrir `/h2-console` (JDBC URL `jdbc:h2:mem:productosdb` o `jdbc:h2:mem:usuariosdb`, usuario `sa`).
 - La base H2 vive en memoria: al reiniciar se pierden las boletas (usar Docker/MySQL para persistir).
-- Consola H2 (solo para mostrar las tablas en clase): iniciar con la variable `H2_CONSOLE=true`
-  y abrir `/h2-console` (JDBC URL `jdbc:h2:mem:productosdb` o `jdbc:h2:mem:usuariosdb`, usuario `sa`).
 
 ## Ejecutar con Docker + MySQL
 
@@ -109,6 +111,9 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
 - El precio, el descuento y el RUN de la boleta los decide el servidor; el stock se descuenta con bloqueo
   pesimista (`SELECT ... FOR UPDATE`) solo si el pago se aprueba.
 - CORS con lista blanca (`CORS_ORIGENES`), errores sin detalles internos y secretos solo por variables de entorno.
+- **Cabeceras de seguridad** en ambas APIs: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer`, `Strict-Transport-Security` y `Content-Security-Policy` restrictiva.
+- Swagger/OpenAPI y consola H2 **cerrados por defecto** (`DOCS_HABILITADO=false`); solo se exponen en desarrollo.
 
 ## Decisiones
 

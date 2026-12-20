@@ -32,6 +32,7 @@ services:
       CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173,http://localhost:4173}
       COOKIE_SEGURA: ${COOKIE_SEGURA:-false}
       CARGAR_DATOS_INICIALES: ${CARGAR_DATOS_INICIALES:-false}
+      DOCS_HABILITADO: ${DOCS_HABILITADO:-false}
     depends_on:
       mysql:
         condition: service_healthy
@@ -51,6 +52,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173,http://localhost:4173}
       CARGAR_DATOS_INICIALES: ${CARGAR_DATOS_INICIALES:-false}
+      DOCS_HABILITADO: ${DOCS_HABILITADO:-false}
     depends_on:
       mysql:
         condition: service_healthy

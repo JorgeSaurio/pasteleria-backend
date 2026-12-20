@@ -1,5 +1,6 @@
 package com.milsabores.productos.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
@@ -25,27 +28,40 @@ public class SecurityConfig {
     private static final String VENDEDOR = Rol.VENDEDOR.name();
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, CorsConfigurationSource cors)
-            throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, CorsConfigurationSource cors,
+            @Value("${app.docs.habilitado:false}") boolean docsHabilitado) throws Exception {
         RespuestaErrorSeguridad errores = new RespuestaErrorSeguridad();
 
         http.csrf(csrf -> csrf.disable())
                 .cors(c -> c.configurationSource(cors))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .headers(h -> h.frameOptions(f -> f.sameOrigin()))
+                .headers(h -> h
+                        .frameOptions(f -> f.deny())
+                        .contentTypeOptions(c -> {
+                        })
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31_536_000))
+                        .addHeaderWriter(new StaticHeadersWriter("Content-Security-Policy",
+                                "default-src 'none'; frame-ancestors 'none'")))
                 .exceptionHandling(e -> e.authenticationEntryPoint(errores).accessDeniedHandler(errores))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/h2-console/**",
-                                "/error").permitAll()
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/productos/criticos").hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/productos/**", "/api/v1/categorias/**",
-                                "/api/v1/cupones/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/boletas").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/boletas").hasAnyRole(ADMIN, VENDEDOR)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/boletas/*").permitAll()
-                        .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**").hasRole(ADMIN)
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    if (docsHabilitado) {
+                        auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
+                                "/h2-console/**").permitAll();
+                    }
+                    auth.requestMatchers("/error").permitAll()
+                            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/productos/criticos").hasRole(ADMIN)
+                            .requestMatchers(HttpMethod.GET, "/api/v1/productos/**", "/api/v1/categorias/**",
+                                    "/api/v1/cupones/**").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/v1/boletas").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/boletas").hasAnyRole(ADMIN, VENDEDOR)
+                            .requestMatchers(HttpMethod.GET, "/api/v1/boletas/*").permitAll()
+                            .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**").hasRole(ADMIN)
+                            .anyRequest().authenticated();
+                })
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

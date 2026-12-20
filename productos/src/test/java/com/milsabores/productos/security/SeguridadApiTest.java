@@ -167,6 +167,14 @@ class SeguridadApiTest {
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void paginacionAplicaelTopeMaximo() throws Exception {
+        // M2: un tamanoPagina abusivo se recorta al máximo permitido (100).
+        mvc.perform(get("/api/v1/productos").param("tamanoPagina", "100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tamanoPagina").value(100));
+    }
+
     private String bearer(String rol, long minutos) {
         SecretKey clave = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secreto));
         Instant ahora = Instant.now();

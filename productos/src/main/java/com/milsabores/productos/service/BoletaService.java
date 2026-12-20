@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +38,9 @@ public class BoletaService {
     private static final Logger log = LoggerFactory.getLogger(BoletaService.class);
 
     public static final int CANTIDAD_MAXIMA_POR_PRODUCTO = 50;
+    /** Tope de tamaño de página y del listado "sin paginar" para evitar respuestas gigantes (M2). */
+    private static final int MAX_TAMANO_PAGINA = 100;
+    private static final int MAX_SIN_PAGINAR = 1000;
     private static final Sort MAS_RECIENTES = Sort.by(Sort.Direction.DESC, "fecha");
     private static final String MOTIVO_PAGO_RECHAZADO = "El medio de pago fue rechazado por el emisor (simulación).";
 
@@ -135,22 +137,25 @@ public class BoletaService {
         String filtroRun = (run == null || run.isBlank()) ? null : limpiarRun(run);
 
         if (tamanoPagina == null || tamanoPagina <= 0) {
-            List<BoletaResponseDTO> todas = boletaRepository
-                    .buscar(filtroEstado, filtroRun, Pageable.unpaged(MAS_RECIENTES))
-                    .map(this::toDTO).getContent();
-            return new PaginaResponseDTO<>(todas, todas.size(), 1, Math.max(todas.size(), 1));
+            // Tamaño de página acotado y tope duro al caso "sin paginar" (M2).
+            Page<Boleta> primera = boletaRepository.buscar(filtroEstado, filtroRun,
+                    PageRequest.of(0, MAX_SIN_PAGINAR, MAS_RECIENTES));
+            List<BoletaResponseDTO> todas = primera.map(this::toDTO).getContent();
+            int totalElementos = (int) primera.getTotalElements();
+            return new PaginaResponseDTO<>(todas, totalElementos, 1, Math.max(todas.size(), 1));
         }
 
         int solicitada = Math.max(1, pagina == null ? 1 : pagina);
+        int tamano = Math.min(tamanoPagina, MAX_TAMANO_PAGINA);
         Page<Boleta> resultado = boletaRepository.buscar(filtroEstado, filtroRun,
-                PageRequest.of(solicitada - 1, tamanoPagina, MAS_RECIENTES));
+                PageRequest.of(solicitada - 1, tamano, MAS_RECIENTES));
         int ultima = Math.max(1, resultado.getTotalPages());
         if (solicitada > ultima) {
             resultado = boletaRepository.buscar(filtroEstado, filtroRun,
-                    PageRequest.of(ultima - 1, tamanoPagina, MAS_RECIENTES));
+                    PageRequest.of(ultima - 1, tamano, MAS_RECIENTES));
         }
         return new PaginaResponseDTO<>(resultado.map(this::toDTO).getContent(),
-                (int) resultado.getTotalElements(), resultado.getNumber() + 1, tamanoPagina);
+                (int) resultado.getTotalElements(), resultado.getNumber() + 1, tamano);
     }
 
     public CuponResponseDTO validarCupon(String codigo) {

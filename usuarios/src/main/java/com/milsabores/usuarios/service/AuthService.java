@@ -115,7 +115,14 @@ public class AuthService {
             throw new NoAutorizadoException("SIN_SESION", MENSAJE_SESION);
         }
 
-        guardado.setRevocado(true);
+        // Revocación atómica: solo una petición gana la rotación. Si otra ya la consumió (0 filas),
+        // se trata como reutilización y se revocan todas las sesiones (mitiga el TOCTOU, M4).
+        if (refreshTokenRepository.revocarSiVigente(guardado.getId()) == 0) {
+            int revocados = refreshTokenRepository.revocarTodos(guardado.getUsuario().getRun());
+            log.warn("[AuthService] Rotación concurrente/reutilización run={} (sesiones revocadas: {})",
+                    guardado.getUsuario().getRun(), revocados);
+            throw new NoAutorizadoException("SESION_REVOCADA", MENSAJE_SESION);
+        }
         return emitir(guardado.getUsuario());
     }
 

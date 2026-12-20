@@ -15,6 +15,15 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    /**
+     * Revoca un token de forma atómica SOLO si sigue vigente (no revocado). Devuelve 1 si esta
+     * petición ganó la carrera de rotación, 0 si otro la ganó o ya estaba revocado. Evita el TOCTOU
+     * entre comprobar y marcar (M4).
+     */
+    @Modifying
+    @Query("update RefreshToken t set t.revocado = true where t.id = :id and t.revocado = false")
+    int revocarSiVigente(@Param("id") Long id);
+
     @Modifying
     @Query("update RefreshToken t set t.revocado = true where t.usuario.run = :run and t.revocado = false")
     int revocarTodos(@Param("run") String run);

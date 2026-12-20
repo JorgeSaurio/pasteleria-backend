@@ -30,7 +30,10 @@ public record UsuarioRequestDTO(
                 message = "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com.")
         String email,
 
-        @Size(min = 4, max = 10, message = "La contraseña debe tener entre 4 y 10 caracteres.")
+        // Opcional en edición: vacío = "sin cambio" (se valida en UsuarioService). Si viene, exige
+        // 12-128 caracteres combinando letras y números (alineado con el front, RF-01).
+        @Pattern(regexp = "^$|^(?=.*[A-Za-z])(?=.*\\d).{12,128}$",
+                message = "La contraseña debe tener entre 12 y 128 caracteres y combinar letras y números.")
         String password,
 
         @Past(message = "La fecha de nacimiento debe ser anterior a hoy.")

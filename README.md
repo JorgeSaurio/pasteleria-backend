@@ -19,6 +19,13 @@ Stack: Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · Bean 
 Requisitos: JDK 21 o superior. Maven no es necesario (se usa el wrapper incluido).
 
 ```bash
+# Definir el secreto JWT (mínimo 32 bytes en Base64). Ejemplo:
+#   Linux/macOS:  export JWT_SECRET="$(openssl rand -base64 48)"
+#   Windows PS:   $env:JWT_SECRET=[Convert]::ToBase64String((1..48|%{Get-Random -Max 256}))
+# Para ver las cuentas y el catálogo de demostración, activar también:
+#   Linux/macOS:  export CARGAR_DATOS_INICIALES=true
+#   Windows PS:   $env:CARGAR_DATOS_INICIALES="true"
+
 # Terminal 1
 cd usuarios
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
@@ -28,9 +35,11 @@ cd productos
 ./mvnw spring-boot:run
 ```
 
+- El arranque **falla si `JWT_SECRET` no está definido** (ya no hay secreto por defecto en el código).
+- Las cuentas y el catálogo de demostración **están desactivados por defecto** (`CARGAR_DATOS_INICIALES=false`);
+  actívalos solo en entornos de desarrollo/pruebas.
 - Swagger productos: http://localhost:8081/swagger-ui.html
 - Swagger usuarios: http://localhost:8082/swagger-ui.html
-- Con la base vacía se cargan 8 categorías, 16 productos y 4 cuentas de prueba.
 - La base H2 vive en memoria: al reiniciar se pierden las boletas (usar Docker/MySQL para persistir).
 - Consola H2 (solo para mostrar las tablas en clase): iniciar con la variable `H2_CONSOLE=true`
   y abrir `/h2-console` (JDBC URL `jdbc:h2:mem:productosdb` o `jdbc:h2:mem:usuariosdb`, usuario `sa`).

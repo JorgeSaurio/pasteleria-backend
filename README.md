@@ -101,11 +101,15 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
 
 ## Seguridad
 
-- **JWT de acceso** (HS256, 15 min) con `sub`=RUN, `rol`, `email`, `nombre` y `mayor50`. Ambos servicios
+- **JWT de acceso** (HS256, 5 min) con `sub`=RUN, `rol`, `email`, `nombre` y `mayor50`. Ambos servicios
   comparten el secreto `JWT_SECRET` y verifican el token localmente (sin llamarse entre sí).
 - **Token de renovación**: 256 bits aleatorios en cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`
   (y `Secure` por defecto; en desarrollo sobre HTTP usar `COOKIE_SEGURA=false`). En la base solo se guarda su hash SHA-256; cada uso lo rota y, si
   llega uno ya revocado, se revocan todas las sesiones del usuario (detección de robo).
+- **Revocación del token de acceso**: el JWT de acceso **no** está en una denylist (diseño stateless). Logout y
+  cambio de contraseña revocan el token de renovación al instante; el access token deja de aceptarse a los ≤5 min
+  (su TTL). Esa es la **ventana de exposición aceptada**. Si en el futuro se requiere corte inmediato, añadir una
+  denylist por `jti` en una caché compartida (Redis) consultada por ambos servicios.
 - Contraseñas con BCrypt; mensaje de error genérico en el login. El freno por fuerza bruta (5 fallos → 5 min)
   **solo aplica a intentos fallidos**: la contraseña correcta del dueño siempre entra, así que un tercero no
   puede bloquear una cuenta conociendo su correo (sin DoS de cuenta).

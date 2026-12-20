@@ -23,8 +23,9 @@ import io.jsonwebtoken.security.Keys;
 
 /**
  * Genera y verifica los tokens de acceso (JWT firmado con HS256).
- * Duran poco (15 minutos por defecto) para limitar el daño si alguno se filtra;
- * la sesión se mantiene con el token de renovación (ver AuthService).
+ * Duran poco (5 minutos por defecto) para limitar el daño si alguno se filtra;
+ * la sesión se mantiene con el token de renovación (ver AuthService). El token de acceso
+ * NO es revocable (diseño stateless); la ventana de exposición aceptada es su TTL. Ver README.
  */
 @Component
 public class JwtService {

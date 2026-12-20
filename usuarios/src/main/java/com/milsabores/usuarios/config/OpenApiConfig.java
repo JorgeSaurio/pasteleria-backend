@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 @OpenAPIDefinition(info = @Info(
         title = "API Usuarios · Pastelería Mil Sabores",
         version = "v1",
-        description = "Autenticación con JWT (acceso de 15 min + renovación con cookie HttpOnly) y "
+        description = "Autenticación con JWT (acceso de 5 min + renovación con cookie HttpOnly) y "
                 + "gestión de usuarios por rol."))
 @SecurityScheme(name = OpenApiConfig.ESQUEMA_JWT, type = SecuritySchemeType.HTTP, scheme = "bearer",
         bearerFormat = "JWT")

@@ -125,6 +125,10 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
 
 ## Decisiones
 
+- **Esquema de base de datos (B3):** `spring.jpa.hibernate.ddl-auto` es configurable con `DDL_AUTO`. En
+  desarrollo/demo (H2 y el perfil `mysql` de Docker) se usa `update`, porque no hay migraciones y el esquema se
+  crea al arrancar. En **producción** definir `DDL_AUTO=validate` (o `none`) y aplicar **migraciones
+  versionadas** (Flyway/Liquibase): `update` altera el esquema sin control y puede causar *drift*.
 - Microservicios con una base por servicio; el código de seguridad se repite a propósito en cada uno para
   que sean independientes (cada uno puede desplegarse solo).
 - IDs de texto (`TC001`, slugs de categoría) para mantener compatibilidad con el front.

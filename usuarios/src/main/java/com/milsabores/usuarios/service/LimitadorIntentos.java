@@ -10,12 +10,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.milsabores.usuarios.exception.DemasiadosIntentosException;
-
 /**
- * Freno contra fuerza bruta: tras N fallos seguidos para un mismo correo, bloquea el login
- * durante unos minutos. Vive en memoria (suficiente para una instancia; con varias réplicas
- * habría que moverlo a una caché compartida).
+ * Freno contra fuerza bruta en el login.
+ * <p>
+ * Estrategia (evita el bloqueo de cuenta como DoS): tras N fallos seguidos para un mismo correo se
+ * marca la cuenta como "frenada" durante unos minutos, pero SOLO se aplica a intentos fallidos.
+ * Si el dueño ingresa la contraseña correcta, inicia sesión igualmente (el contador se limpia): un
+ * tercero no puede dejar fuera a un usuario legítimo conociendo solo su correo.
+ * <p>
+ * Vive en memoria (suficiente para una instancia). Con varias réplicas hay que moverlo a una caché
+ * compartida (p. ej. Redis) y complementar con límite por IP (pendiente de endurecimiento).
  */
 @Component
 public class LimitadorIntentos {
@@ -34,15 +38,21 @@ public class LimitadorIntentos {
         this.reloj = reloj;
     }
 
-    public void verificar(String email) {
+    /**
+     * Segundos que faltan para que se libere el freno del correo, o 0 si no está frenado.
+     * No lanza excepción: el llamador decide (se usa solo para intentos fallidos).
+     */
+    public long segundosBloqueo(String email) {
         Registro registro = registros.get(clave(email));
-        if (registro != null && registro.bloqueadoHasta() != null) {
-            Instant ahora = reloj.instant();
-            if (ahora.isBefore(registro.bloqueadoHasta())) {
-                throw new DemasiadosIntentosException(Duration.between(ahora, registro.bloqueadoHasta()).toSeconds());
-            }
-            registros.remove(clave(email));
+        if (registro == null || registro.bloqueadoHasta() == null) {
+            return 0;
         }
+        Instant ahora = reloj.instant();
+        if (ahora.isBefore(registro.bloqueadoHasta())) {
+            return Math.max(0, Duration.between(ahora, registro.bloqueadoHasta()).toSeconds());
+        }
+        registros.remove(clave(email));
+        return 0;
     }
 
     public void registrarFallo(String email) {

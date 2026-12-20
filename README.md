@@ -104,9 +104,11 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
 - **JWT de acceso** (HS256, 15 min) con `sub`=RUN, `rol`, `email`, `nombre` y `mayor50`. Ambos servicios
   comparten el secreto `JWT_SECRET` y verifican el token localmente (sin llamarse entre sí).
 - **Token de renovación**: 256 bits aleatorios en cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`
-  (y `Secure` con `COOKIE_SEGURA=true`). En la base solo se guarda su hash SHA-256; cada uso lo rota y, si
+  (y `Secure` por defecto; en desarrollo sobre HTTP usar `COOKIE_SEGURA=false`). En la base solo se guarda su hash SHA-256; cada uso lo rota y, si
   llega uno ya revocado, se revocan todas las sesiones del usuario (detección de robo).
-- Contraseñas con BCrypt; mensaje de error genérico en el login y bloqueo de 5 minutos tras 5 fallos.
+- Contraseñas con BCrypt; mensaje de error genérico en el login. El freno por fuerza bruta (5 fallos → 5 min)
+  **solo aplica a intentos fallidos**: la contraseña correcta del dueño siempre entra, así que un tercero no
+  puede bloquear una cuenta conociendo su correo (sin DoS de cuenta).
 - Autorización por rol en `SecurityConfig` de cada servicio (el front solo oculta opciones).
 - El precio, el descuento y el RUN de la boleta los decide el servidor; el stock se descuenta con bloqueo
   pesimista (`SELECT ... FOR UPDATE`) solo si el pago se aprueba.

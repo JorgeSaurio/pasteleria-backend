@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.milsabores.usuarios.dto.request.LoginRequestDTO;
 import com.milsabores.usuarios.dto.response.SesionResponseDTO;
 import com.milsabores.usuarios.dto.response.UsuarioResponseDTO;
+import com.milsabores.usuarios.exception.DemasiadosIntentosException;
 import com.milsabores.usuarios.exception.NoAutorizadoException;
 import com.milsabores.usuarios.model.RefreshToken;
 import com.milsabores.usuarios.model.Usuario;
@@ -73,7 +74,6 @@ public class AuthService {
     @Transactional(noRollbackFor = NoAutorizadoException.class)
     public SesionEmitida iniciarSesion(LoginRequestDTO credenciales) {
         String email = credenciales.email().trim();
-        limitador.verificar(email);
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
         // Se compara contra un hash ficticio si el correo no existe, para que el tiempo de respuesta
@@ -82,7 +82,13 @@ public class AuthService {
         boolean coincide = passwordEncoder.matches(credenciales.password(), hash);
 
         if (usuario == null || !coincide) {
+            // El freno por fuerza bruta SOLO se aplica a intentos fallidos: si llega la contraseña
+            // correcta, el dueño inicia sesión igual (un tercero no puede bloquear su cuenta con el correo).
+            long esperaSegundos = limitador.segundosBloqueo(email);
             limitador.registrarFallo(email);
+            if (esperaSegundos > 0) {
+                throw new DemasiadosIntentosException(esperaSegundos);
+            }
             throw new NoAutorizadoException("CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES);
         }
         limitador.registrarExito(email);

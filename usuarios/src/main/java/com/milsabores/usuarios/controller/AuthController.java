@@ -32,7 +32,8 @@ public class AuthController {
     private final AuthService authService;
     private final boolean cookieSegura;
 
-    public AuthController(AuthService authService, @Value("${app.cookie.segura}") boolean cookieSegura) {
+    public AuthController(AuthService authService,
+            @Value("${app.cookie.segura:true}") boolean cookieSegura) {
         this.authService = authService;
         this.cookieSegura = cookieSegura;
     }

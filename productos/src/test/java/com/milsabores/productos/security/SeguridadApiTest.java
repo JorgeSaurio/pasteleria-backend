@@ -34,7 +34,8 @@ import io.jsonwebtoken.security.Keys;
 @SpringBootTest
 @TestPropertySource(properties = {
         "app.jwt.secreto=bWlsLXNhYm9yZXMtcHJ1ZWJhcy1zZWNyZXRvLWZpam8tMzJi",
-        "productos.cargar-datos-iniciales=true"
+        "productos.cargar-datos-iniciales=true",
+        "app.rate.publico.max-por-minuto=100000"
 })
 class SeguridadApiTest {
 

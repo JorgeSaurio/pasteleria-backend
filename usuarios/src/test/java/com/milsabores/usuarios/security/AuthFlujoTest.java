@@ -31,7 +31,8 @@ import jakarta.servlet.http.Cookie;
 @SpringBootTest
 @TestPropertySource(properties = {
         "app.jwt.secreto=bWlsLXNhYm9yZXMtcHJ1ZWJhcy1zZWNyZXRvLWZpam8tMzJi",
-        "usuarios.cargar-datos-iniciales=true"
+        "usuarios.cargar-datos-iniciales=true",
+        "app.cookie.segura=false"
 })
 class AuthFlujoTest {
 
@@ -66,11 +67,23 @@ class AuthFlujoTest {
     }
 
     @Test
-    void bloqueaElLoginTrasCincoFallosSeguidos() throws Exception {
+    void trasCincoFallosUnIntentoFallidoQuedaFrenadoConRetryAfter() throws Exception {
         for (int i = 0; i < 5; i++) {
             login("noexiste@gmail.com", "x");
         }
-        assertThat(login("noexiste@gmail.com", "x").getStatus()).isEqualTo(429);
+        MockHttpServletResponse respuesta = login("noexiste@gmail.com", "x");
+        assertThat(respuesta.getStatus()).isEqualTo(429);
+        assertThat(respuesta.getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
+    }
+
+    @Test
+    void elFrenoNoBloqueaAlDuenoQueIngresaSuPasswordCorrecta() throws Exception {
+        // Un tercero fuerza fallos sobre el correo del administrador...
+        for (int i = 0; i < 6; i++) {
+            login("jorgesoto@gmail.com", "incorrecta");
+        }
+        // ...pero el dueño con la contraseña correcta sigue entrando (no es un bloqueo de cuenta).
+        assertThat(login("jorgesoto@gmail.com", "admin1").getStatus()).isEqualTo(200);
     }
 
     @Test

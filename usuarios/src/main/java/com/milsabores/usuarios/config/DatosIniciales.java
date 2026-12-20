@@ -14,8 +14,8 @@ import com.milsabores.usuarios.repository.UsuarioRepository;
 
 /**
  * Cuentas de prueba (una por rol, más una clienta de 50+ años para el RF-02) si la base está vacía.
- * Son credenciales de demostración documentadas en el README; se desactiva con
- * usuarios.cargar-datos-iniciales=false en cualquier entorno real.
+ * Desactivado por defecto; se activa con usuarios.cargar-datos-iniciales=true SOLO en desarrollo/pruebas,
+ * porque son credenciales de demostración con contraseñas conocidas.
  */
 @Component
 public class DatosIniciales implements CommandLineRunner {
@@ -25,7 +25,7 @@ public class DatosIniciales implements CommandLineRunner {
     private final boolean activo;
 
     public DatosIniciales(UsuarioRepository repository, PasswordEncoder passwordEncoder,
-            @Value("${usuarios.cargar-datos-iniciales:true}") boolean activo) {
+            @Value("${usuarios.cargar-datos-iniciales:false}") boolean activo) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.activo = activo;

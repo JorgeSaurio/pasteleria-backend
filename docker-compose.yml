@@ -31,6 +31,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173,http://localhost:4173}
       COOKIE_SEGURA: ${COOKIE_SEGURA:-false}
+      CARGAR_DATOS_INICIALES: ${CARGAR_DATOS_INICIALES:-false}
     depends_on:
       mysql:
         condition: service_healthy
@@ -49,6 +50,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173,http://localhost:4173}
+      CARGAR_DATOS_INICIALES: ${CARGAR_DATOS_INICIALES:-false}
     depends_on:
       mysql:
         condition: service_healthy

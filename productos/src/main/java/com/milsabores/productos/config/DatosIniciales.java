@@ -14,8 +14,8 @@ import com.milsabores.productos.repository.CategoriaRepository;
 import com.milsabores.productos.repository.ProductoRepository;
 
 /**
- * Carga el catalogo inicial (mismos datos de src/data/*.ts del front) si la base esta vacia.
- * Se desactiva con productos.cargar-datos-iniciales=false.
+ * Carga el catálogo inicial (mismos datos de src/data/*.ts del front) si la base está vacía.
+ * Desactivado por defecto: se activa con productos.cargar-datos-iniciales=true (solo en desarrollo).
  */
 @Component
 public class DatosIniciales implements CommandLineRunner {
@@ -79,7 +79,7 @@ public class DatosIniciales implements CommandLineRunner {
     private final boolean activo;
 
     public DatosIniciales(CategoriaRepository categoriaRepository, ProductoRepository productoRepository,
-            @Value("${productos.cargar-datos-iniciales:true}") boolean activo) {
+            @Value("${productos.cargar-datos-iniciales:false}") boolean activo) {
         this.categoriaRepository = categoriaRepository;
         this.productoRepository = productoRepository;
         this.activo = activo;

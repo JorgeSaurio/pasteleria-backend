@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +31,10 @@ import io.jsonwebtoken.security.Keys;
 
 /** Prueba de integración: levanta Spring con H2 y verifica las reglas de acceso por rol. */
 @SpringBootTest
+@TestPropertySource(properties = {
+        "app.jwt.secreto=bWlsLXNhYm9yZXMtcHJ1ZWJhcy1zZWNyZXRvLWZpam8tMzJi",
+        "productos.cargar-datos-iniciales=true"
+})
 class SeguridadApiTest {
 
     private static final String PRODUCTO_NUEVO = """

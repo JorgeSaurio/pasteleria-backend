@@ -3,6 +3,7 @@ package com.milsabores.productos.security;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -28,9 +29,12 @@ public class FiltroTasaPublica extends OncePerRequestFilter {
 
     private final Map<String, Ventana> porIp = new ConcurrentHashMap<>();
     private final int maximoPorMinuto;
+    private final Set<String> proxiesDeConfianza;
 
-    public FiltroTasaPublica(@Value("${app.rate.publico.max-por-minuto:120}") int maximoPorMinuto) {
+    public FiltroTasaPublica(@Value("${app.rate.publico.max-por-minuto:120}") int maximoPorMinuto,
+            @Value("${app.proxy.confiar:}") String proxiesConfiarCsv) {
         this.maximoPorMinuto = maximoPorMinuto;
+        this.proxiesDeConfianza = IpCliente.parsearProxies(proxiesConfiarCsv);
     }
 
     @Override
@@ -41,7 +45,7 @@ public class FiltroTasaPublica extends OncePerRequestFilter {
             return;
         }
 
-        String ip = ipDelCliente(request);
+        String ip = IpCliente.resolver(request, proxiesDeConfianza);
         long ahora = Instant.now().getEpochSecond();
         long ventanaActual = ahora / 60;
 
@@ -77,15 +81,5 @@ public class FiltroTasaPublica extends OncePerRequestFilter {
         if (ruta.startsWith("/api/v1/cupones/")) return true;
         if (ruta.startsWith("/api/v1/productos") && !ruta.startsWith("/api/v1/productos/criticos")) return true;
         return false;
-    }
-
-    private static String ipDelCliente(HttpServletRequest request) {
-        String reenviada = request.getHeader("X-Forwarded-For");
-        if (reenviada != null && !reenviada.isBlank()) {
-            int coma = reenviada.indexOf(',');
-            return (coma > 0 ? reenviada.substring(0, coma) : reenviada).trim();
-        }
-        String real = request.getRemoteAddr();
-        return real == null ? "desconocido" : real;
     }
 }

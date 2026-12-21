@@ -1,6 +1,7 @@
 package com.milsabores.usuarios.controller;
 
 import java.time.Duration;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.milsabores.usuarios.dto.request.LoginRequestDTO;
 import com.milsabores.usuarios.dto.response.SesionResponseDTO;
+import com.milsabores.usuarios.security.IpCliente;
 import com.milsabores.usuarios.service.AuthService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,11 +34,14 @@ public class AuthController {
 
     private final AuthService authService;
     private final boolean cookieSegura;
+    private final Set<String> proxiesDeConfianza;
 
     public AuthController(AuthService authService,
-            @Value("${app.cookie.segura:true}") boolean cookieSegura) {
+            @Value("${app.cookie.segura:true}") boolean cookieSegura,
+            @Value("${app.proxy.confiar:}") String proxiesConfiarCsv) {
         this.authService = authService;
         this.cookieSegura = cookieSegura;
+        this.proxiesDeConfianza = IpCliente.parsearProxies(proxiesConfiarCsv);
     }
 
     @PostMapping("/login")
@@ -44,7 +49,7 @@ public class AuthController {
             description = "Devuelve el JWT de acceso y deja el token de renovación en una cookie HttpOnly.")
     public ResponseEntity<SesionResponseDTO> login(@Valid @RequestBody LoginRequestDTO credenciales,
             HttpServletRequest request) {
-        return responder(authService.iniciarSesion(credenciales, ipCliente(request)));
+        return responder(authService.iniciarSesion(credenciales, IpCliente.resolver(request, proxiesDeConfianza)));
     }
 
     @PostMapping("/refresh")
@@ -77,16 +82,5 @@ public class AuthController {
                 .path(RUTA_COOKIE)
                 .maxAge(duracion)
                 .build();
-    }
-
-    /** IP del cliente para el freno por IP (respeta X-Forwarded-For tras el proxy; primer salto). */
-    private static String ipCliente(HttpServletRequest request) {
-        String reenviada = request.getHeader("X-Forwarded-For");
-        if (reenviada != null && !reenviada.isBlank()) {
-            int coma = reenviada.indexOf(',');
-            return (coma > 0 ? reenviada.substring(0, coma) : reenviada).trim();
-        }
-        String real = request.getRemoteAddr();
-        return real == null ? "desconocido" : real;
     }
 }

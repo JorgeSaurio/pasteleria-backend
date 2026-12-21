@@ -38,4 +38,17 @@ class LimitadorIntentosTest {
         limitador.registrarExitoPorIp("203.0.113.9");
         assertThat(limitador.segundosBloqueoPorIp("203.0.113.9")).isZero();
     }
+
+    /** El mapa por IP no debe crecer sin límite ante correos/IPs aleatorios (memoria). */
+    @Test
+    void losMapasNoCrecenSinLimite() {
+        LimitadorIntentos limitador = new LimitadorIntentos(1000, 1000, 5, RELOJ);
+
+        int total = LimitadorIntentos.MAX_ENTRADAS + 500;
+        for (int i = 0; i < total; i++) {
+            limitador.registrarFalloPorIp("10.0." + (i / 256) + "." + (i % 256));
+        }
+
+        assertThat(limitador.entradasIp()).isLessThanOrEqualTo(LimitadorIntentos.MAX_ENTRADAS);
+    }
 }

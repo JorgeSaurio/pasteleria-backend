@@ -26,6 +26,8 @@ public class LimitadorIntentos {
 
     private record Registro(int fallos, Instant bloqueadoHasta) {}
 
+    static final int MAX_ENTRADAS = 10_000;
+
     private final Map<String, Registro> registros = new ConcurrentHashMap<>();
     private final Map<String, Registro> registrosPorIp = new ConcurrentHashMap<>();
     private final int maximoFallos;
@@ -65,6 +67,7 @@ public class LimitadorIntentos {
             Instant hasta = fallos >= maximoFallos ? reloj.instant().plus(bloqueo) : null;
             return new Registro(fallos, hasta);
         });
+        limpiarSiExcede(registros);
     }
 
     /**
@@ -77,6 +80,7 @@ public class LimitadorIntentos {
 
     public void registrarFalloPorIp(String ip) {
         registrarFalloEn(registrosPorIp, clave(ip), maximoFallosPorIp);
+        limpiarSiExcede(registrosPorIp);
     }
 
     private long segundosBloqueoDe(Map<String, Registro> mapa, String clave) {
@@ -108,7 +112,36 @@ public class LimitadorIntentos {
         registrosPorIp.remove(clave(ip));
     }
 
+    /**
+     * Evita que los mapas crezcan sin límite ante un ataque de fuerza bruta que use correos/IPs
+     * aleatorios (cada clave nueva sería una entrada permanente). Al superar el tope se descartan las
+     * entradas ya expiradas; si aún quedan demasiadas, se vacía el mapa (peor caso: se reinicia el
+     * conteo de algún atacante, preferible a un OOM).
+     */
+    private void limpiarSiExcede(Map<String, Registro> mapa) {
+        if (mapa.size() <= MAX_ENTRADAS) {
+            return;
+        }
+        Instant ahora = reloj.instant();
+        mapa.entrySet().removeIf(e -> {
+            Registro r = e.getValue();
+            return r != null && r.bloqueadoHasta() != null && !ahora.isBefore(r.bloqueadoHasta());
+        });
+        if (mapa.size() > MAX_ENTRADAS) {
+            mapa.clear();
+        }
+    }
+
     private static String clave(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Solo para pruebas: cantidad de entradas retenidas en cada mapa. */
+    int entradasCorreo() {
+        return registros.size();
+    }
+
+    int entradasIp() {
+        return registrosPorIp.size();
     }
 }

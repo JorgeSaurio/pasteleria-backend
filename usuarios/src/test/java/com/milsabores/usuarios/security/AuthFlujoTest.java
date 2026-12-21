@@ -32,7 +32,8 @@ import jakarta.servlet.http.Cookie;
 @TestPropertySource(properties = {
         "app.jwt.secreto=bWlsLXNhYm9yZXMtcHJ1ZWJhcy1zZWNyZXRvLWZpam8tMzJi",
         "usuarios.cargar-datos-iniciales=true",
-        "app.cookie.segura=false"
+        "app.cookie.segura=false",
+        "app.login.maximo-fallos-ip=100000"
 })
 class AuthFlujoTest {
 

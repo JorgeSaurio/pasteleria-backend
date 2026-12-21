@@ -72,7 +72,7 @@ public class AuthService {
     public record SesionEmitida(SesionResponseDTO respuesta, String tokenRenovacion, Duration duracionRenovacion) {}
 
     @Transactional(noRollbackFor = NoAutorizadoException.class)
-    public SesionEmitida iniciarSesion(LoginRequestDTO credenciales) {
+    public SesionEmitida iniciarSesion(LoginRequestDTO credenciales, String ip) {
         String email = credenciales.email().trim();
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
@@ -86,12 +86,17 @@ public class AuthService {
             // correcta, el dueño inicia sesión igual (un tercero no puede bloquear su cuenta con el correo).
             long esperaSegundos = limitador.segundosBloqueo(email);
             limitador.registrarFallo(email);
-            if (esperaSegundos > 0) {
-                throw new DemasiadosIntentosException(esperaSegundos);
+            // Freno complementario por IP: limita el credential spraying (muchas cuentas desde una IP).
+            long esperaPorIp = limitador.segundosBloqueoPorIp(ip);
+            limitador.registrarFalloPorIp(ip);
+            long espera = Math.max(esperaSegundos, esperaPorIp);
+            if (espera > 0) {
+                throw new DemasiadosIntentosException(espera);
             }
             throw new NoAutorizadoException("CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES);
         }
         limitador.registrarExito(email);
+        limitador.registrarExitoPorIp(ip);
         log.info("[AuthService] Inicio de sesión run={} rol={}", usuario.getRun(), usuario.getRol());
         return emitir(usuario);
     }

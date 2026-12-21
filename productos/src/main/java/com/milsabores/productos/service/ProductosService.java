@@ -35,6 +35,8 @@ public class ProductosService {
     private static final String IMAGEN_POR_DEFECTO =
             "https://objectstorage.sa-santiago-1.oraclecloud.com/n/ax2isdqimwmu/b/bucket_jorge/o/images%2Flogo.jpeg";
     private static final int STOCK_CRITICO_POR_DEFECTO = 5;
+    /** Tope de tamaño de página para evitar respuestas gigantes por parámetros abusivos (M2). */
+    private static final int MAX_TAMANO_PAGINA = 100;
     private static final String MENSAJE_REVISAR = "Revisa los campos marcados.";
 
     private final ProductoRepository productoRepository;
@@ -126,7 +128,9 @@ public class ProductosService {
                 .toList();
 
         int total = filtrados.size();
-        int tamano = (tamanoPagina != null && tamanoPagina > 0) ? tamanoPagina : Math.max(total, 1);
+        int tamano = (tamanoPagina != null && tamanoPagina > 0)
+                ? Math.min(tamanoPagina, MAX_TAMANO_PAGINA)
+                : Math.max(total, 1);
         int totalPaginas = Math.max(1, (int) Math.ceil((double) total / tamano));
         int actual = Math.min(Math.max(1, pagina == null ? 1 : pagina), totalPaginas);
         int desde = (int) Math.min((long) (actual - 1) * tamano, total);

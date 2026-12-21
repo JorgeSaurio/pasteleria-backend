@@ -29,7 +29,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, CorsConfigurationSource cors,
-            FiltroTamanoRequest filtroTamano,
+            FiltroTasaPublica filtroTasa, FiltroTamanoRequest filtroTamano,
             @Value("${app.docs.habilitado:false}") boolean docsHabilitado) throws Exception {
         RespuestaErrorSeguridad errores = new RespuestaErrorSeguridad();
 
@@ -69,6 +69,7 @@ public class SecurityConfig {
                             .anyRequest().authenticated();
                 })
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(filtroTasa, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(filtroTamano, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

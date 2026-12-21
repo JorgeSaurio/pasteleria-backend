@@ -19,6 +19,7 @@ import com.milsabores.usuarios.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -41,8 +42,9 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Iniciar sesión",
             description = "Devuelve el JWT de acceso y deja el token de renovación en una cookie HttpOnly.")
-    public ResponseEntity<SesionResponseDTO> login(@Valid @RequestBody LoginRequestDTO credenciales) {
-        return responder(authService.iniciarSesion(credenciales));
+    public ResponseEntity<SesionResponseDTO> login(@Valid @RequestBody LoginRequestDTO credenciales,
+            HttpServletRequest request) {
+        return responder(authService.iniciarSesion(credenciales, ipCliente(request)));
     }
 
     @PostMapping("/refresh")
@@ -75,5 +77,16 @@ public class AuthController {
                 .path(RUTA_COOKIE)
                 .maxAge(duracion)
                 .build();
+    }
+
+    /** IP del cliente para el freno por IP (respeta X-Forwarded-For tras el proxy; primer salto). */
+    private static String ipCliente(HttpServletRequest request) {
+        String reenviada = request.getHeader("X-Forwarded-For");
+        if (reenviada != null && !reenviada.isBlank()) {
+            int coma = reenviada.indexOf(',');
+            return (coma > 0 ? reenviada.substring(0, coma) : reenviada).trim();
+        }
+        String real = request.getRemoteAddr();
+        return real == null ? "desconocido" : real;
     }
 }

@@ -72,7 +72,7 @@ public class AuthService {
     public record SesionEmitida(SesionResponseDTO respuesta, String tokenRenovacion, Duration duracionRenovacion) {}
 
     @Transactional(noRollbackFor = NoAutorizadoException.class)
-    public SesionEmitida iniciarSesion(LoginRequestDTO credenciales) {
+    public SesionEmitida iniciarSesion(LoginRequestDTO credenciales, String ip) {
         String email = credenciales.email().trim();
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
@@ -86,12 +86,17 @@ public class AuthService {
             // correcta, el dueño inicia sesión igual (un tercero no puede bloquear su cuenta con el correo).
             long esperaSegundos = limitador.segundosBloqueo(email);
             limitador.registrarFallo(email);
-            if (esperaSegundos > 0) {
-                throw new DemasiadosIntentosException(esperaSegundos);
+            // Freno complementario por IP: limita el credential spraying (muchas cuentas desde una IP).
+            long esperaPorIp = limitador.segundosBloqueoPorIp(ip);
+            limitador.registrarFalloPorIp(ip);
+            long espera = Math.max(esperaSegundos, esperaPorIp);
+            if (espera > 0) {
+                throw new DemasiadosIntentosException(espera);
             }
             throw new NoAutorizadoException("CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES);
         }
         limitador.registrarExito(email);
+        limitador.registrarExitoPorIp(ip);
         log.info("[AuthService] Inicio de sesión run={} rol={}", usuario.getRun(), usuario.getRol());
         return emitir(usuario);
     }
@@ -115,7 +120,14 @@ public class AuthService {
             throw new NoAutorizadoException("SIN_SESION", MENSAJE_SESION);
         }
 
-        guardado.setRevocado(true);
+        // Revocación atómica: solo una petición gana la rotación. Si otra ya la consumió (0 filas),
+        // se trata como reutilización y se revocan todas las sesiones (mitiga el TOCTOU, M4).
+        if (refreshTokenRepository.revocarSiVigente(guardado.getId()) == 0) {
+            int revocados = refreshTokenRepository.revocarTodos(guardado.getUsuario().getRun());
+            log.warn("[AuthService] Rotación concurrente/reutilización run={} (sesiones revocadas: {})",
+                    guardado.getUsuario().getRun(), revocados);
+            throw new NoAutorizadoException("SESION_REVOCADA", MENSAJE_SESION);
+        }
         return emitir(guardado.getUsuario());
     }
 

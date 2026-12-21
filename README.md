@@ -123,8 +123,19 @@ Errores: `{ "codigo": "...", "mensaje": "...", "errores": { "campo": "detalle" }
   `Referrer-Policy: no-referrer`, `Strict-Transport-Security` y `Content-Security-Policy` restrictiva.
 - Swagger/OpenAPI y consola H2 **cerrados por defecto** (`DOCS_HABILITADO=false`); solo se exponen en desarrollo.
 
+### Riesgo residual aceptado
+- **Boleta de invitado por UUID**: la boleta de un invitado (`runCliente` nulo) se consulta en
+  `GET /api/v1/boletas/{codigo}` con el código UUIDv4 (enlace de confirmación). Quien tenga el enlace ve el
+  detalle y datos de contacto de esa boleta. El UUID no es adivinable y la boleta de un cliente registrado solo
+  la ve su dueño o el personal; el riesgo es la fuga del enlace (logs, historial, `Referer`). Para endurecer:
+  caducidad del enlace o token de un solo uso en la confirmación. No se implementa ahora por bajo impacto.
+
 ## Decisiones
 
+- **Esquema de base de datos (B3):** `spring.jpa.hibernate.ddl-auto` es configurable con `DDL_AUTO`. En
+  desarrollo/demo (H2 y el perfil `mysql` de Docker) se usa `update`, porque no hay migraciones y el esquema se
+  crea al arrancar. En **producción** definir `DDL_AUTO=validate` (o `none`) y aplicar **migraciones
+  versionadas** (Flyway/Liquibase): `update` altera el esquema sin control y puede causar *drift*.
 - Microservicios con una base por servicio; el código de seguridad se repite a propósito en cada uno para
   que sean independientes (cada uno puede desplegarse solo).
 - IDs de texto (`TC001`, slugs de categoría) para mantener compatibilidad con el front.

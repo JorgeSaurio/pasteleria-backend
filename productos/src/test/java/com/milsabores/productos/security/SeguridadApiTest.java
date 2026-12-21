@@ -34,7 +34,8 @@ import io.jsonwebtoken.security.Keys;
 @SpringBootTest
 @TestPropertySource(properties = {
         "app.jwt.secreto=bWlsLXNhYm9yZXMtcHJ1ZWJhcy1zZWNyZXRvLWZpam8tMzJi",
-        "productos.cargar-datos-iniciales=true"
+        "productos.cargar-datos-iniciales=true",
+        "app.rate.publico.max-por-minuto=100000"
 })
 class SeguridadApiTest {
 
@@ -168,6 +169,14 @@ class SeguridadApiTest {
         // app.docs.habilitado=false por defecto: no se expone documentación ni diagnóstico sin JWT.
         mvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void paginacionAplicaelTopeMaximo() throws Exception {
+        // M2: un tamanoPagina abusivo se recorta al máximo permitido (100).
+        mvc.perform(get("/api/v1/productos").param("tamanoPagina", "100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tamanoPagina").value(100));
     }
 
     private String bearer(String rol, long minutos) {
